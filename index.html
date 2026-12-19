@@ -95,42 +95,139 @@
 
         <section class="admin-panel" id="admin-panel" hidden aria-label="Administração de produtos">
           <div class="admin-toolbar">
-            <p class="signed-in-note"><span class="storage-dot"></span> Acesso autenticado em duas etapas</p>
-            <button class="text-button" id="logout-button" type="button">Sair</button>
-          </div>
-          <button class="add-button" id="add-product" type="button">
-            <span class="add-plus" aria-hidden="true">+</span>
-            Adicionar produto
-          </button>
-
-          <form class="product-form" id="product-form" hidden>
-            <div class="form-heading">
-              <h3 id="form-title">Novo produto</h3>
-              <button class="text-button" id="cancel-form" type="button">Cancelar</button>
+            <div>
+              <p class="section-kicker">PAINEL DA LOJA</p>
+              <h3 class="admin-greeting">Olá, administrador</h3>
             </div>
-            <label for="product-name">Nome do produto</label>
-            <input id="product-name" name="name" type="text" maxlength="70" placeholder="Ex.: Guia de receitas" required>
-
-            <label for="product-description">Descrição</label>
-            <textarea id="product-description" name="description" rows="3" maxlength="240" placeholder="Conte em poucas palavras o que o cliente vai encontrar." required></textarea>
-
-            <label for="product-price">Preço em reais</label>
-            <div class="price-input-wrap"><span aria-hidden="true">R$</span><input id="product-price" name="price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00" required></div>
-
-            <label for="product-link">Link de download</label>
-            <input id="product-link" name="url" type="url" inputmode="url" placeholder="https://seusite.com/arquivo" required>
-            <p class="field-hint">O botão do produto levará diretamente para este endereço.</p>
-            <p class="form-error" id="form-error" role="alert" hidden></p>
-
-            <button class="save-button" id="save-product" type="submit">Salvar produto</button>
-          </form>
-
-          <div class="manager-list-wrap">
-            <h3 class="list-title">Seus produtos <span id="manager-count">0</span></h3>
-            <div class="manager-list" id="manager-list"></div>
+            <div class="admin-toolbar-actions">
+              <p class="signed-in-note"><span class="storage-dot"></span> Seguro com TOTP</p>
+              <button class="text-button" id="logout-button" type="button">Sair</button>
+            </div>
           </div>
+
+          <nav class="admin-tabs" role="tablist" aria-label="Seções do painel">
+            <button class="admin-tab is-active" id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="overview-view">Visão geral</button>
+            <button class="admin-tab" id="tab-products" type="button" role="tab" aria-selected="false" aria-controls="products-view">Produtos <span id="admin-product-count">0</span></button>
+          </nav>
+
+          <section class="admin-view" id="overview-view" role="tabpanel" tabindex="0" aria-labelledby="tab-overview">
+            <div class="analytics-heading">
+              <div>
+                <p class="section-kicker">TRÁFEGO DA VITRINE</p>
+                <h3>Desempenho</h3>
+              </div>
+              <label class="range-control" for="analytics-range">Período
+                <select id="analytics-range">
+                  <option value="7">7 dias</option>
+                  <option value="30">30 dias</option>
+                </select>
+              </label>
+            </div>
+            <p class="analytics-status" id="analytics-status" role="status" hidden></p>
+
+            <div class="metric-grid">
+              <article class="metric-card metric-primary">
+                <span class="metric-icon" aria-hidden="true">↗</span>
+                <p>Visitas</p>
+                <strong id="metric-visits">—</strong>
+                <span id="metric-visits-caption">no período</span>
+              </article>
+              <article class="metric-card">
+                <span class="metric-icon" aria-hidden="true">◉</span>
+                <p>Visualizações de produtos</p>
+                <strong id="metric-product-views">—</strong>
+                <span>produtos vistos</span>
+              </article>
+              <article class="metric-card">
+                <span class="metric-icon" aria-hidden="true">↗</span>
+                <p>Cliques nos links</p>
+                <strong id="metric-product-clicks">—</strong>
+                <span>intenção de acesso</span>
+              </article>
+              <article class="metric-card">
+                <span class="metric-icon" aria-hidden="true">▦</span>
+                <p>Produtos ativos</p>
+                <strong id="metric-active-products">—</strong>
+                <span>publicados na vitrine</span>
+              </article>
+            </div>
+
+            <section class="analytics-card chart-card" aria-labelledby="traffic-title">
+              <div class="analytics-card-heading">
+                <div>
+                  <h4 id="traffic-title">Atividade diária</h4>
+                  <p>Visitas e interesse nos produtos</p>
+                </div>
+                <div class="chart-legend" aria-label="Legenda do gráfico">
+                  <span><i class="legend-visits"></i>Visitas</span>
+                  <span><i class="legend-views"></i>Visualizações</span>
+                  <span><i class="legend-clicks"></i>Cliques</span>
+                </div>
+              </div>
+              <div class="traffic-chart" id="traffic-chart" aria-label="Gráfico de tráfego"></div>
+            </section>
+
+            <section class="analytics-card top-products-card" aria-labelledby="top-products-title">
+              <div class="analytics-card-heading">
+                <div>
+                  <h4 id="top-products-title">Produtos em destaque</h4>
+                  <p>Mais visualizados no período selecionado</p>
+                </div>
+                <span class="table-period" id="top-products-period">7 dias</span>
+              </div>
+              <div class="top-products-list" id="top-products-list"></div>
+            </section>
+
+            <p class="analytics-footnote">Métricas aproximadas por sessão neste navegador. O painel não registra IP nem e-mail. O catálogo não processa vendas, então conversões e faturamento não aparecem aqui.</p>
+          </section>
+
+          <section class="admin-view" id="products-view" role="tabpanel" tabindex="0" aria-labelledby="tab-products" hidden>
+            <div class="products-heading">
+              <div>
+                <p class="section-kicker">SEU CATÁLOGO</p>
+                <h3>Produtos</h3>
+              </div>
+              <button class="add-button" id="add-product" type="button">
+                <span class="add-plus" aria-hidden="true">+</span>
+                Adicionar produto
+              </button>
+            </div>
+
+            <form class="product-form" id="product-form" hidden>
+              <div class="form-heading">
+                <h3 id="form-title">Novo produto</h3>
+                <button class="text-button" id="cancel-form" type="button">Cancelar</button>
+              </div>
+              <label for="product-name">Nome do produto</label>
+              <input id="product-name" name="name" type="text" maxlength="70" placeholder="Ex.: Guia de receitas" required>
+
+              <label for="product-description">Descrição</label>
+              <textarea id="product-description" name="description" rows="3" maxlength="240" placeholder="Conte em poucas palavras o que o cliente vai encontrar." required></textarea>
+
+              <label for="product-price">Preço em reais</label>
+              <div class="price-input-wrap"><span aria-hidden="true">R$</span><input id="product-price" name="price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00" required></div>
+
+              <label for="product-link">Link de download</label>
+              <input id="product-link" name="url" type="url" inputmode="url" placeholder="https://seusite.com/arquivo" required>
+              <p class="field-hint">O botão do produto levará diretamente para este endereço.</p>
+              <p class="form-error" id="form-error" role="alert" hidden></p>
+
+              <button class="save-button" id="save-product" type="submit">Salvar produto</button>
+            </form>
+
+            <div class="manager-list-wrap">
+              <div class="manager-list-heading">
+                <div>
+                  <h4>Produtos cadastrados</h4>
+                  <p>Edite informações, preços e links da vitrine.</p>
+                </div>
+                <span class="list-count" id="manager-count">0</span>
+              </div>
+              <div class="manager-list" id="manager-list"></div>
+            </div>
+          </section>
         </section>
-        <p class="dialog-footnote">O acesso de edição requer a conta administrativa e autenticação em duas etapas. Os dados ficam no Supabase, independente deste computador.</p>
+        <p class="dialog-footnote">A sessão permanece neste separador ao fechar o painel. Ela termina ao sair, após 15 minutos sem atividade ou ao fechar/recarregar a página.</p>
       </div>
     </dialog>
   </body>

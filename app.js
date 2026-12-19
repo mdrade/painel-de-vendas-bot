@@ -13,6 +13,14 @@
   const loginForm = document.querySelector('#login-form');
   const mfaForm = document.querySelector('#mfa-form');
   const adminPanel = document.querySelector('#admin-panel');
+  const overviewView = document.querySelector('#overview-view');
+  const productsView = document.querySelector('#products-view');
+  const overviewTab = document.querySelector('#tab-overview');
+  const productsTab = document.querySelector('#tab-products');
+  const analyticsRange = document.querySelector('#analytics-range');
+  const analyticsStatus = document.querySelector('#analytics-status');
+  const trafficChart = document.querySelector('#traffic-chart');
+  const topProductsList = document.querySelector('#top-products-list');
   const configError = document.querySelector('#config-error');
   const loginError = document.querySelector('#login-error');
   const mfaError = document.querySelector('#mfa-error');
@@ -42,6 +50,55 @@
   let editingId = null;
   let idleTimer = null;
   const adminIdleLimit = 15 * 60 * 1000;
+  const analyticsSessionKey = 'bp-store-analytics-session';
+
+  function getAnalyticsSessionId() {
+    try {
+      let sessionId = window.sessionStorage.getItem(analyticsSessionKey);
+      if (!sessionId) {
+        if (typeof window.crypto.randomUUID === 'function') {
+          sessionId = window.crypto.randomUUID();
+        } else {
+          const bytes = window.crypto.getRandomValues(new Uint8Array(16));
+          bytes[6] = (bytes[6] & 0x0f) | 0x40;
+          bytes[8] = (bytes[8] & 0x3f) | 0x80;
+          sessionId = [...bytes].map((byte, index) => `${[4, 6, 8, 10].includes(index) ? '-' : ''}${byte.toString(16).padStart(2, '0')}`).join('');
+        }
+        window.sessionStorage.setItem(analyticsSessionKey, sessionId);
+      }
+      return sessionId;
+    } catch {
+      return null;
+    }
+  }
+
+  function recordAnalyticsEvent(eventType, productId = null) {
+    if (!configured || window.location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(window.location.hostname)) return;
+    const sessionId = getAnalyticsSessionId();
+    if (!sessionId) return;
+    dataRequest('rpc/record_store_event', {
+      method: 'POST',
+      body: {
+        p_event_type: eventType,
+        p_session_id: sessionId,
+        p_product_id: productId,
+      },
+    }).catch(() => {});
+  }
+
+  function observeProductView(card, productId) {
+    if (!('IntersectionObserver' in window)) {
+      recordAnalyticsEvent('product_view', productId);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        recordAnalyticsEvent('product_view', productId);
+        observer.disconnect();
+      }
+    }, { threshold: 0.5 });
+    observer.observe(card);
+  }
 
   function isValidConfig(url, key) {
     if (!url || !key) return false;
@@ -260,6 +317,7 @@
         link.href = href;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
+        link.addEventListener('click', () => recordAnalyticsEvent('product_click', product.id));
       } else {
         link.removeAttribute('href');
         link.setAttribute('aria-disabled', 'true');
@@ -267,6 +325,7 @@
       }
       card.append(top, description, link);
       productList.append(card);
+      observeProductView(card, product.id);
     });
   }
 
@@ -279,6 +338,7 @@
       return;
     }
     try {
+      recordAnalyticsEvent('store_visit');
       const query = 'products?select=id,name,description,price,download_url&is_published=eq.true&order=created_at.desc&limit=100';
       products = await dataRequest(query);
       renderProducts();
@@ -300,6 +360,7 @@
   function renderManagerList() {
     managerList.replaceChildren();
     managerCount.textContent = String(managerProducts.length);
+    document.querySelector('#admin-product-count').textContent = String(managerProducts.length);
     if (managerProducts.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'manager-empty';
@@ -337,6 +398,128 @@
       row.append(info, actions);
       managerList.append(row);
     });
+  }
+
+  function formatCount(value) {
+    return new Intl.NumberFormat('pt-BR').format(Number(value) || 0);
+  }
+
+  function renderTrafficChart(daily = []) {
+    trafficChart.replaceChildren();
+    const hasActivity = daily.some((day) => Number(day.visits) + Number(day.productViews) + Number(day.productClicks) > 0);
+    if (!daily.length || !hasActivity) {
+      const empty = document.createElement('div');
+      empty.className = 'chart-empty';
+      empty.textContent = 'Os dados de tráfego aparecerão aqui conforme as pessoas visitarem a vitrine.';
+      trafficChart.append(empty);
+      return;
+    }
+
+    const maxValue = Math.max(1, ...daily.map((day) => Math.max(
+      Number(day.visits) || 0,
+      Number(day.productViews) || 0,
+      Number(day.productClicks) || 0,
+    )));
+    const series = [
+      { key: 'visits', className: 'visits', label: 'Visitas' },
+      { key: 'productViews', className: 'views', label: 'Visualizações de produtos' },
+      { key: 'productClicks', className: 'clicks', label: 'Cliques nos links' },
+    ];
+
+    daily.forEach((day, index) => {
+      const column = document.createElement('div');
+      column.className = 'chart-day';
+      const bars = document.createElement('div');
+      bars.className = 'chart-bars';
+      series.forEach((item) => {
+        const value = Number(day[item.key]) || 0;
+        const bar = document.createElement('span');
+        bar.className = `chart-bar ${item.className}`;
+        bar.style.height = value ? `${Math.max(4, (value / maxValue) * 100)}%` : '2px';
+        bar.title = `${item.label}: ${formatCount(value)}`;
+        bars.append(bar);
+      });
+      const label = document.createElement('span');
+      label.className = 'chart-day-label';
+      const date = new Date(`${day.date}T12:00:00Z`);
+      label.textContent = daily.length > 14 && index % 5 !== 0 && index !== daily.length - 1
+        ? ''
+        : new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(date);
+      column.append(bars, label);
+      trafficChart.append(column);
+    });
+  }
+
+  function renderTopProducts(items = []) {
+    topProductsList.replaceChildren();
+    if (!items.length) {
+      const empty = document.createElement('p');
+      empty.className = 'top-products-empty';
+      empty.textContent = 'Ainda não há visualizações de produtos neste período.';
+      topProductsList.append(empty);
+      return;
+    }
+
+    items.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'top-product-row';
+      const name = document.createElement('span');
+      name.className = 'top-product-name';
+      name.textContent = item.name;
+      const views = document.createElement('span');
+      views.className = 'top-product-stat';
+      const viewCount = document.createElement('strong');
+      viewCount.textContent = formatCount(item.views);
+      const viewLabel = document.createElement('span');
+      viewLabel.textContent = 'visualizações';
+      views.append(viewCount, viewLabel);
+      const clicks = document.createElement('span');
+      clicks.className = 'top-product-stat';
+      const clickCount = document.createElement('strong');
+      clickCount.textContent = formatCount(item.clicks);
+      const clickLabel = document.createElement('span');
+      clickLabel.textContent = 'cliques';
+      clicks.append(clickCount, clickLabel);
+      row.append(name, views, clicks);
+      topProductsList.append(row);
+    });
+  }
+
+  async function loadAdminAnalytics() {
+    if (!authSession?.access_token) return;
+    const days = Number(analyticsRange.value) || 7;
+    analyticsStatus.hidden = false;
+    analyticsStatus.textContent = 'Carregando métricas…';
+    try {
+      const token = await requireFreshAdminSession();
+      const report = await dataRequest('rpc/get_store_analytics', {
+        method: 'POST',
+        token,
+        body: { p_days: days },
+      });
+      document.querySelector('#metric-visits').textContent = formatCount(report.visits);
+      document.querySelector('#metric-visits-caption').textContent = `${formatCount(report.todayVisits)} hoje · ${days} dias`;
+      document.querySelector('#metric-product-views').textContent = formatCount(report.productViews);
+      document.querySelector('#metric-product-clicks').textContent = formatCount(report.productClicks);
+      document.querySelector('#metric-active-products').textContent = formatCount(report.activeProducts);
+      document.querySelector('#top-products-period').textContent = `${days} dias`;
+      renderTrafficChart(report.daily || []);
+      renderTopProducts(report.topProducts || []);
+      analyticsStatus.hidden = true;
+    } catch {
+      analyticsStatus.textContent = 'Ative as métricas executando o arquivo supabase/analytics.sql no SQL Editor do Supabase. Depois atualize esta página para começar a coletar dados.';
+      analyticsStatus.hidden = false;
+    }
+  }
+
+  function selectAdminView(view) {
+    const showOverview = view === 'overview';
+    overviewView.hidden = !showOverview;
+    productsView.hidden = showOverview;
+    overviewTab.classList.toggle('is-active', showOverview);
+    productsTab.classList.toggle('is-active', !showOverview);
+    overviewTab.setAttribute('aria-selected', String(showOverview));
+    productsTab.setAttribute('aria-selected', String(!showOverview));
   }
 
   function hideMfaSetup() {
@@ -414,6 +597,7 @@
     fields.code.value = '';
     statusNote.textContent = 'Banco em nuvem conectado. A edição está autenticada em duas etapas.';
     await loadManagerProducts();
+    await loadAdminAnalytics();
     scheduleIdleLock();
   }
 
@@ -440,6 +624,7 @@
   async function refreshAfterChange() {
     await loadManagerProducts();
     await loadPublicProducts();
+    await loadAdminAnalytics();
   }
 
   async function removeProduct(product) {
@@ -464,16 +649,22 @@
     if (!configured) {
       configError.textContent = 'A conexão com o banco ainda não foi configurada. Preencha a URL e a chave pública do Supabase em config.js.';
     }
+    selectAdminView('overview');
     loginForm.hidden = Boolean(authSession);
     mfaForm.hidden = true;
     adminPanel.hidden = !authSession;
     managerDialog.showModal();
-    if (authSession) loadManagerProducts().catch((error) => {
-      authSession = null;
-      adminPanel.hidden = true;
-      loginForm.hidden = false;
-      setError(loginError, error.message);
-    });
+    if (authSession) {
+      loadManagerProducts()
+        .then(loadAdminAnalytics)
+        .catch((error) => {
+          authSession = null;
+          adminPanel.hidden = true;
+          loginForm.hidden = false;
+          setError(loginError, error.message);
+        });
+      scheduleIdleLock();
+    }
   });
 
   document.querySelector('#close-manager').addEventListener('click', () => managerDialog.close());
@@ -481,26 +672,35 @@
     if (event.target === managerDialog) managerDialog.close();
   });
   managerDialog.addEventListener('close', () => {
-    clearIdleLock();
     closeForm();
-    if (authSession?.access_token) {
-      authRequest('/logout?scope=local', { method: 'POST', token: authSession.access_token }).catch(() => {});
+    if (!isSecondFactorSession(authSession)) {
+      if (authSession?.access_token) {
+        authRequest('/logout?scope=local', { method: 'POST', token: authSession.access_token }).catch(() => {});
+      }
+      authSession = null;
+      pendingMfa = null;
+      clearIdleLock();
     }
-    authSession = null;
-    pendingMfa = null;
     managerProducts = [];
     managerList.replaceChildren();
     managerCount.textContent = '0';
-    loginForm.hidden = false;
+    document.querySelector('#admin-product-count').textContent = '0';
+    loginForm.hidden = Boolean(authSession);
     mfaForm.hidden = true;
-    adminPanel.hidden = true;
+    adminPanel.hidden = !authSession;
     fields.password.value = '';
     fields.code.value = '';
     hideMfaSetup();
     setError(loginError, '');
     setError(mfaError, '');
-    statusNote.textContent = 'Produtos salvos no banco em nuvem. A edição exige senha e código autenticador.';
+    statusNote.textContent = authSession
+      ? 'Sessão mantida nesta aba. Abra o gerenciamento novamente quando precisar.'
+      : 'Produtos salvos no banco em nuvem. A edição exige senha e código autenticador.';
   });
+
+  overviewTab.addEventListener('click', () => selectAdminView('overview'));
+  productsTab.addEventListener('click', () => selectAdminView('products'));
+  analyticsRange.addEventListener('change', loadAdminAnalytics);
 
   loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
