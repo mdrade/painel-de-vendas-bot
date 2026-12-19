@@ -372,8 +372,9 @@
   }
 
   async function beginMfa() {
-    const factorList = await authRequest('/factors', { token: authSession.access_token });
-    const verifiedFactor = (factorList.totp || []).find((factor) => factor.status === 'verified');
+    const user = await authRequest('/user', { token: authSession.access_token });
+    const factors = user?.factors || user?.user?.factors || [];
+    const verifiedFactor = factors.find((factor) => factor.factor_type === 'totp' && factor.status === 'verified');
     if (verifiedFactor) {
       await startMfaChallenge(verifiedFactor);
       return;
