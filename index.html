@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#000000">
+    <meta name="description" content="Uma vitrine digital simples para apresentar e acessar produtos.">
+    <title>Bot Paneleiro | Vitrine digital</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="config.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main class="page-wrap">
+      <header class="topbar">
+        <a class="wordmark" href="#top" aria-label="Início da vitrine">
+          <span class="wordmark-icon" aria-hidden="true">BP</span>
+          <span>Bot Paneleiro<span class="wordmark-dot">.</span></span>
+        </a>
+        <button class="manage-button" id="open-manager" type="button">
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M11.6 3.4a2 2 0 0 1 2.8 2.8L6.2 14.4 3 15l.6-3.2 8-8.4Z"/><path d="m10.2 4.8 3 3"/></svg>
+          Gerenciar produtos
+        </button>
+      </header>
+
+      <section class="storefront" id="top" aria-labelledby="store-title">
+        <div class="storefront-topline"><span class="live-dot"></span> BOT PANELEIRO</div>
+        <div class="brand-mark" aria-hidden="true">BP</div>
+        <h1 id="store-title">Bot Paneleiro</h1>
+        <p class="intro-copy">Seu catálogo digital, em um só lugar.</p>
+        <div class="trust-pills" aria-label="Informações da loja">
+          <span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 1.5 13 3v4.1c0 3.1-2 5.8-5 7.4-3-1.6-5-4.3-5-7.4V3l5-1.5Z"/><path d="m5.5 7.8 1.6 1.6 3.5-3.6"/></svg>Acesso digital</span>
+          <i aria-hidden="true"></i>
+          <span>Disponível a qualquer hora</span>
+        </div>
+
+        <div class="section-divider"><span></span><span class="sparkle" aria-hidden="true">✳</span><span></span></div>
+        <div class="catalog-heading">
+          <div>
+            <p class="section-kicker">ENCONTRE O SEU</p>
+            <h2>Produtos <span id="product-count" class="count-badge">0</span></h2>
+          </div>
+          <span class="catalog-caption">Escolha e acesse</span>
+        </div>
+        <div class="product-list" id="product-list" aria-live="polite"></div>
+
+        <footer class="storefront-footer">
+          <span>Feito com cuidado</span>
+          <span class="footer-heart" aria-hidden="true">♥</span>
+          <span>para você</span>
+        </footer>
+      </section>
+
+      <p class="page-note">Uma página simples para apresentar seus produtos digitais.</p>
+    </main>
+
+    <dialog class="manager-dialog" id="manager-dialog" aria-labelledby="manager-title">
+      <div class="dialog-inner">
+        <header class="dialog-header">
+          <div>
+            <p class="section-kicker">ÁREA DE EDIÇÃO</p>
+            <h2 id="manager-title">Gerenciar produtos</h2>
+          </div>
+          <button class="icon-button" id="close-manager" type="button" aria-label="Fechar">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg>
+          </button>
+        </header>
+        <p class="storage-note"><span class="storage-dot"></span><span id="storage-status">Produtos salvos no banco em nuvem. A edição exige senha e código autenticador.</span></p>
+        <p class="form-error config-error" id="config-error" role="alert" hidden></p>
+
+        <form class="auth-form" id="login-form">
+          <h3>Acesso do administrador</h3>
+          <label for="admin-email">E-mail</label>
+          <input id="admin-email" name="email" type="email" autocomplete="username" maxlength="254" required>
+          <label for="admin-password">Senha</label>
+          <input id="admin-password" name="password" type="password" autocomplete="current-password" required>
+          <p class="form-error" id="login-error" role="alert" hidden></p>
+          <button class="save-button" id="login-submit" type="submit">Entrar com segurança</button>
+        </form>
+
+        <form class="auth-form mfa-form" id="mfa-form" hidden>
+          <h3 id="mfa-title">Verificação em duas etapas</h3>
+          <p class="field-hint" id="mfa-instructions">Digite o código de seis dígitos do seu aplicativo autenticador.</p>
+          <div class="mfa-setup" id="mfa-setup" hidden>
+            <img id="mfa-qr" alt="QR code para configurar o aplicativo autenticador">
+            <p>Escaneie o QR code com um app autenticador. Guarde a chave de configuração em local seguro.</p>
+            <code id="mfa-secret"></code>
+          </div>
+          <label for="mfa-code">Código de autenticação</label>
+          <input id="mfa-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+          <p class="form-error" id="mfa-error" role="alert" hidden></p>
+          <button class="save-button" id="mfa-submit" type="submit">Verificar código</button>
+          <button class="text-button mfa-cancel" id="cancel-mfa" type="button">Cancelar e sair</button>
+        </form>
+
+        <section class="admin-panel" id="admin-panel" hidden aria-label="Administração de produtos">
+          <div class="admin-toolbar">
+            <p class="signed-in-note"><span class="storage-dot"></span> Acesso autenticado em duas etapas</p>
+            <button class="text-button" id="logout-button" type="button">Sair</button>
+          </div>
+          <button class="add-button" id="add-product" type="button">
+            <span class="add-plus" aria-hidden="true">+</span>
+            Adicionar produto
+          </button>
+
+          <form class="product-form" id="product-form" hidden>
+            <div class="form-heading">
+              <h3 id="form-title">Novo produto</h3>
+              <button class="text-button" id="cancel-form" type="button">Cancelar</button>
+            </div>
+            <label for="product-name">Nome do produto</label>
+            <input id="product-name" name="name" type="text" maxlength="70" placeholder="Ex.: Guia de receitas" required>
+
+            <label for="product-description">Descrição</label>
+            <textarea id="product-description" name="description" rows="3" maxlength="240" placeholder="Conte em poucas palavras o que o cliente vai encontrar." required></textarea>
+
+            <label for="product-price">Preço em reais</label>
+            <div class="price-input-wrap"><span aria-hidden="true">R$</span><input id="product-price" name="price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00" required></div>
+
+            <label for="product-link">Link de download</label>
+            <input id="product-link" name="url" type="url" inputmode="url" placeholder="https://seusite.com/arquivo" required>
+            <p class="field-hint">O botão do produto levará diretamente para este endereço.</p>
+            <p class="form-error" id="form-error" role="alert" hidden></p>
+
+            <button class="save-button" id="save-product" type="submit">Salvar produto</button>
+          </form>
+
+          <div class="manager-list-wrap">
+            <h3 class="list-title">Seus produtos <span id="manager-count">0</span></h3>
+            <div class="manager-list" id="manager-list"></div>
+          </div>
+        </section>
+        <p class="dialog-footnote">O acesso de edição requer a conta administrativa e autenticação em duas etapas. Os dados ficam no Supabase, independente deste computador.</p>
+      </div>
+    </dialog>
+  </body>
+</html>
