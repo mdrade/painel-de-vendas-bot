@@ -362,7 +362,10 @@
     if (enrollment) {
       document.querySelector('#mfa-title').textContent = 'Configure seu autenticador';
       document.querySelector('#mfa-instructions').textContent = 'Escaneie este QR code e confirme o código gerado pelo aplicativo.';
-      document.querySelector('#mfa-qr').src = enrollment.totp.qr_code;
+      const qrCode = enrollment.totp.qr_code;
+      document.querySelector('#mfa-qr').src = qrCode.startsWith('data:')
+        ? qrCode
+        : `data:image/svg+xml;utf-8,${encodeURIComponent(qrCode)}`;
       document.querySelector('#mfa-secret').textContent = enrollment.totp.secret;
       mfaSetup.hidden = false;
     } else {
@@ -375,6 +378,13 @@
     const user = await authRequest('/user', { token: authSession.access_token });
     const factors = user?.factors || user?.user?.factors || [];
     const verifiedFactor = factors.find((factor) => factor.factor_type === 'totp' && factor.status === 'verified');
+    const unverifiedFactors = factors.filter((factor) => factor.factor_type === 'totp' && factor.status === 'unverified');
+    for (const factor of unverifiedFactors) {
+      await authRequest(`/factors/${encodeURIComponent(factor.id)}`, {
+        method: 'DELETE',
+        token: authSession.access_token,
+      });
+    }
     if (verifiedFactor) {
       await startMfaChallenge(verifiedFactor);
       return;
